@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CAT Inclinômetro - Lâmina Móvel Corrigida</title>
+    <style>
+        :root {
+            --cat-yellow: #FFCD00;
+            --cat-black: #111111;
+            --cat-dark-gray: #1e1e1e;
+            --cat-light-gray: #333333;
+            --cat-text: #FFFFFF;
+            --indicator-off: #2a2a2a;
+            --indicator-green: #00ff00;
+            --indicator-red: #ff3333;
+            --indicator-blue: #0088ff;
+            --disabled-gray: #444444;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Impact', 'Arial Black', sans-serif;
+        }
+
+        body {
+            background-color: var(--cat-black);
+            color: var(--cat-text);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 10px;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        .panel {
+            background-color: var(--cat-dark-gray);
+            border: 4px solid var(--cat-light-gray);
+            border-radius: 15px;
+            padding: 20px;
+            width: 100%;
+            max-width: 480px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.7);
+            border-top: 8px solid var(--cat-yellow);
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            border-bottom: 2px solid var(--cat-light-gray);
+            padding-bottom: 10px;
+        }
+
+        .logo {
+            background-color: var(--cat-yellow);
+            color: #000;
+            padding: 5px 15px;
+            font-size: 1.4rem;
+            font-weight: 900;
+            letter-spacing: -1px;
+        }
+
+        .model {
+            font-size: 0.85rem;
+            color: var(--cat-yellow);
+            letter-spacing: 1px;
+        }
+
+        .blade-container {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+
+        .center-container {
+            margin-bottom: 20px;
+        }
+
+        .gauge-box {
+            background-color: #050505;
+            border: 2px solid var(--cat-light-gray);
+            border-radius: 8px;
+            flex: 1;
+            padding: 12px;
+            text-align: center;
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.8);
+            position: relative;
+            cursor: pointer;
+            transition: all 0.1s ease;
+        }
+
+        .gauge-box:active {
+            transform: scale(0.98);
+            border-color: var(--cat-yellow);
+        }
+
+        .gauge-box.disabled {
+            background-color: #151515;
+            opacity: 0.25;
+            border-color: #222;
+            cursor: default;
+        }
+
+        .gauge-label {
+            font-size: 0.75rem;
+            color: var(--cat-yellow);
+            text-transform: uppercase;
+            margin-bottom: 5px;
+            letter-spacing: 0.5px;
+        }
+
+        .gauge-target-tag {
+            font-size: 0.7rem;
+            color: #ffaa00;
+            position: absolute;
+            top: 4px;
+            right: 8px;
+            font-weight: bold;
+        }
+
+        .gauge-value {
+            font-size: 1.8rem;
+            color: #00ff00;
+            font-family: 'Courier New', Courier, monospace;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .arrow-text {
+            font-size: 1.4rem;
+            line-height: 1;
+        }
+
+        .level-visual {
+            background: radial-gradient(circle, #1a1a1a 0%, #050505 100%);
+            border: 5px solid #2d2d2d;
+            height: 220px;
+            border-radius: 8px;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            margin-bottom: 20px;
+            box-shadow: inset 0 0 15px rgba(0,0,0,0.9);
+        }
+
+        .crosshair-h {
+            position: absolute;
+            width: 100%;
+            height: 4px;
+            background: var(--indicator-green);
+            top: calc(50% + 35px); /* Fixa na base inferior da lâmina */
+            z-index: 1;
+            transition: background 0.1s ease;
+        }
+
+        .arrow-indicator {
+            position: absolute;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+            z-index: 5;
+            font-size: 2rem;
+            font-weight: bold;
+            color: var(--indicator-off);
+            transition: color 0.05s ease, opacity 0.15s ease;
+        }
+
+        .arrow-left { left: 25px; }
+        .arrow-right { right: 25px; }
+
+        .machine-container {
+            width: 180px;
+            height: 80px;
+            position: relative;
+            z-index: 2;
+            transform-origin: center center;
+            transition: transform 0.05s linear; 
+        }
+
+        .machine-svg {
+            width: 100%;
+            height: 100%;
+            fill: var(--cat-yellow);
+            filter: drop-shadow(0px 5px 6px rgba(0,0,0,0.6));
+        }
+
+        .calibration-actions {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .btn-row {
+            display: flex;
+            gap: 10px;
+            width: 100%;
+        }
+
+        .btn-action {
+            flex: 1;
+            padding: 14px;
+            font-weight: bold;
+            font-size: 0.8rem;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            text-transform: uppercase;
+            transition: background-color 0.1s, transform 0.05s;
+        }
+
+        .btn-action:active {
+            transform: scale(0.97);
+        }
+
+        .btn-calibrate { background-color: var(--cat-yellow); color: var(--cat-black); }
+        .btn-target { background-color: #0088ff; color: #fff; }
+        .btn-target-left { background-color: #e67e22; color: #fff; }
+        .btn-target-right { background-color: #d35400; color: #fff; }
+        .btn-reset { background-color: #444; color: #fff; }
+
+        .btn-permission {
+            background-color: #007bff; color: white; border: none; padding: 12px;
+            font-weight: bold; border-radius: 5px; cursor: pointer; margin-bottom: 12px;
+            display: none; width: 100%; text-transform: uppercase; font-size: 0.85rem;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="panel">
+        <div class="header">
+            <div class="logo">CAT</div>
+            <div class="model">ASSISTENTE DE NIVELAMENTO</div>
+        </div>
+
+        <button class="btn-permission" id="ask-permit">Ativar Sensores do Dispositivo</button>
+
+        <div class="blade-container">
+            <div class="gauge-box" id="card-left">
+                <div class="gauge-label">Canto Esquerdo (LE)</div>
+                <div class="gauge-target-tag" id="target-tag-left">Alvo: 0%</div>
+                <div class="gauge-value" id="box-left">0%</div>
+            </div>
+            <div class="gauge-box" id="card-right">
+                <div class="gauge-label">Canto Direito (LD)</div>
+                <div class="gauge-target-tag" id="target-tag-right">Alvo: 0%</div>
+                <div class="gauge-value" id="box-right">0%</div>
+            </div>
+        </div>
+
+        <div class="center-container">
+            <div class="gauge-box" id="card-pitch">
+                <div class="gauge-label">Avanço / Rampa Central</div>
+                <div class="gauge-target-tag" id="target-tag-pitch">Alvo: 0% Nivelado</div>
+                <div class="gauge-value" id="box-pitch">0%</div>
+            </div>
+        </div>
+
+        <div class="level-visual">
+            <div class="crosshair-h" id="ground-line"></div>
+            
+            <div class="arrow-indicator arrow-left" id="arrows-container-left">
+                <div class="arrow-up" id="arrow-L-up">▲</div>
+                <div class="arrow-level" id="arrow-L-mid">►</div>
+                <div class="arrow-down" id="arrow-L-down">▼</div>
+            </div>
+
+            <div class="machine-container" id="machine">
+                <svg class="machine-svg" viewBox="0 0 160 80">
+                    <path d="M 50,20 L 55,40 L 65,40 L 60,20 Z" fill="#444" />
+                    <path d="M 110,20 L 105,40 L 95,40 L 100,20 Z" fill="#444" />
+                    <rect x="50" y="15" width="60" height="6" fill="#222" />
+                    <path d="M 10,40 L 150,40 L 145,65 L 15,65 Z" />
+                    <rect x="12" y="65" width="136" height="5" fill="#555" />
+                    <circle cx="25" cy="67.5" r="1" fill="#000"/>
+                    <circle cx="45" cy="67.5" r="1" fill="#000"/>
+                    <circle cx="65" cy="67.5" r="1" fill="#000"/>
+                    <circle cx="85" cy="67.5" r="1" fill="#000"/>
+                    <circle cx="105" cy="67.5" r="1" fill="#000"/>
+                    <circle cx="135" cy="67.5" r="1" fill="#000"/>
+                </svg>
+            </div>
+
+            <div class="arrow-indicator arrow-right" id="arrows-container-right">
+                <div class="arrow-up" id="arrow-R-up">▲</div>
+                <div class="arrow-level" id="arrow-R-mid">◄</div>
+                <div class="arrow-down" id="arrow-R-down">▼</div>
+            </div>
+        </div>
+
+        <div class="calibration-actions">
+            <div class="btn-row">
+                <button class="btn-action btn-target-left" id="btn-set-target-left">Alvo Canto Esq. (LE)</button>
+                <button class="btn-action btn-target-right" id="btn-set-target-right">Alvo Canto Dir. (LD)</button>
+            </div>
+            <div class="btn-row">
+                <button class="btn-action btn-target" id="btn-set-target-pitch">Digitar Rampa Central</button>
+            </div>
+            <div class="btn-row">
+                <button class="btn-action btn-calibrate" id="btn-calibrate">Definir Zero Atual</button>
+                <button class="btn-action btn-reset" id="btn-reset">Resetar Tudo</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const machine = document.getElementById('machine');
+        const boxLeft = document.getElementById('box-left');
+        const boxRight = document.getElementById('box-right');
+        const boxPitch = document.getElementById('box-pitch');
+        const targetTagLeft = document.getElementById('target-tag-left');
+        const targetTagRight = document.getElementById('target-tag-right');
+        const targetTagPitch = document.getElementById('target-tag-pitch');
+        const groundLine = document.getElementById('ground-line');
+
+        const cardLeft = document.getElementById('card-left');
+        const cardRight = document.getElementById('card-right');
+        const cardPitch = document.getElementById('card-pitch');
+
+        const arrowsContainerLeft = document.getElementById('arrows-container-left');
+        const arrowsContainerRight = document.getElementById('arrows-container-right');
+        
+        const permitBtn = document.getElementById('ask-permit');
+        const btnCalibrate = document.getElementById('btn-calibrate');
+        const btnReset = document.getElementById('btn-reset');
+        const btnSetTargetPitch = document.getElementById('btn-set-target-pitch');
+        const btnSetTargetLeft = document.getElementById('btn-set-target-left');
+        const btnSetTargetRight = document.getElementById('btn-set-target-right');
+
+        const arrLUp = document.getElementById('arrow-L-up');
+        const arrLMid = document.getElementById('arrow-L-mid');
+        const arrLDown = document.getElementById('arrow-L-down');
+        
+        const arrRUp = document.getElementById('arrow-R-up');
+        const arrRMid = document.getElementById('arrow-R-mid');
+        const arrRDown = document.getElementById('arrow-R-down');
+
+        let rawRoll = 0, rawPitch = 0;
+        let offsetRoll = 0, offsetPitch = 0;
+        let targetRoll = 0, targetPitch = 0;
+        let smoothedRoll = 0, smoothedPitch = 0;
+        
+        let targetPitchPercentage = 0;
+        let targetPitchDegrees = 0;
+
+        let targetLeftPercentage = 0;
+        let targetRightPercentage = 0;
+
+        let lateralEnabled = true;
+        let rampaEnabled = true;
+
+        const LATERAL_FILTER = 0.008; 
+        const PITCH_FILTER = 0.015; 
+        
+        let hasPlayedBeepLeft = false;
+        let hasPlayedBeepRight = false;
+        let hasPlayedBeepAllLevel = false; 
+        let audioCtx = null;
+
+        function initAudio() {
+            if (!audioCtx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                audioCtx = new AudioContext();
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function playTargetBeep(frequency, duration) {
+            try {
+                initAudio();
+                if (!audioCtx || audioCtx.state === 'suspended') return;
+                
+                let oscillator = audioCtx.createOscillator();
+                let gainNode = audioCtx.createGain();
+
+                oscillator.type = 'sine';
+                oscillator.frequency.setValueAtTime(frequency, audioCtx.currentTime); 
+                
+                gainNode.gain.setValueAtTime(0.15, audioCtx.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+
+                oscillator.connect(gainNode);
+                gainNode.connect(audioCtx.destination);
+
+                oscillator.start();
+                oscillator.stop(audioCtx.currentTime + duration);
+            } catch (e) {
+                console.log("Erro de áudio:", e);
+            }
+        }
+
+        function degreesToPercentage(degrees) {
+            let percentage = Math.tan(degrees * Math.PI / 180) * 100;
+            return Math.round(percentage); 
+        }
+
+        function percentageToDegrees(percentage) {
+            return Math.atan(percentage / 100) * (180 / Math.PI);
+        }
+
+        function resetArrows() {
+            arrLUp.style.color = 'var(--indicator-off)';
+            arrLMid.style.color = 'var(--indicator-off)';
+            arrLDown.style.color = 'var(--indicator-off)';
+            arrRUp.style.color = 'var(--indicator-off)';
+            arrRMid.style.color = 'var(--indicator-off)';
+            arrRDown.style.color = 'var(--indicator-off)';
+        }
+
+        function formatGaugeContentWithTarget(currentPercent, targetPercent) {
+            let displayPercent = Math.abs(currentPercent);
+            if (currentPercent === targetPercent) {
+                return `${displayPercent}% <span class="arrow-text" style="color:var(--indicator-green)">OK</span>`;
+            } else if (currentPercent > targetPercent) {
+                return `${displayPercent}% <span class="arrow-text" style="color:var(--indicator-red)">▲</span>`;
+            } else {
+                return `${displayPercent}% <span class="arrow-text" style="color:var(--indicator-blue)">▼</span>`;
+            }
+        }
+
+        function renderLoop() {
+            targetRoll = lateralEnabled ? (rawRoll - offsetRoll) : 0;
+            targetPitch = rampaEnabled ? (rawPitch - offsetPitch) : 0;
+
+            smoothedRoll += (targetRoll - smoothedRoll) * LATERAL_FILTER;
+            smoothedPitch += (targetPitch - smoothedPitch) * PITCH_FILTER;
+
+            if (Math.abs(smoothedRoll) < 0.05) smoothedRoll = 0;
+            if (Math.abs(smoothedPitch) < 0.05) smoothedPitch = 0;
+
+            let percentLeft = degreesToPercentage(smoothedRoll);
+            let percentRight = -percentLeft; 
+            let percentPitch = degreesToPercentage(smoothedPitch);
+
+            let leftOk = true;
+            let rightOk = true;
+            let pitchOk = true;
+
+            if (lateralEnabled) {
+                cardLeft.classList.remove('disabled');
+                cardRight.classList.remove('disabled');
+                arrowsContainerLeft.style.opacity = '1';
+                arrowsContainerRight.style.opacity = '1';
+                targetTagLeft.style.display = 'block';
+                targetTagRight.style.display = 'block';
+
+                boxLeft.innerHTML = formatGaugeContentWithTarget(percentLeft, targetLeftPercentage);
+                boxRight.innerHTML = formatGaugeContentWithTarget(percentRight, targetRightPercentage);
+                
+                leftOk = (percentLeft === targetLeftPercentage);
+                rightOk = (percentRight === targetRightPercentage);
+
+                boxLeft.style.color = leftOk ? '#00ff00' : 'var(--cat-text)';
+                boxRight.style.color = rightOk ? '#00ff00' : 'var(--cat-text)';
+            } else {
+                cardLeft.classList.add('disabled');
+                cardRight.classList.add('disabled');
+                arrowsContainerLeft.style.opacity = '0';
+                arrowsContainerRight.style.opacity = '0';
+                targetTagLeft.style.display = 'none';
+                targetTagRight.style.display = 'none';
+                boxLeft.innerHTML = `<span style="color:var(--disabled-gray); font-size:1.3rem;">OFF</span>`;
+                boxRight.innerHTML = `<span style="color:var(--disabled-gray); font-size:1.3rem;">OFF</span>`;
+            }
+
+            let machineTranslateY = 0;
+
+            if (rampaEnabled) {
+                cardPitch.classList.remove('disabled');
+                targetTagPitch.style.display = 'block';
+                groundLine.style.opacity = '1';
+
+                let absPitchDisplay = Math.abs(percentPitch);
+                pitchOk = (percentPitch === targetPitchPercentage);
+
+                if (pitchOk) {
+                    boxPitch.innerHTML = `${absPitchDisplay}% <span class="arrow-text" style="color:var(--indicator-green)">OK</span>`;
+                    groundLine.style.background = 'var(--indicator-green)'; 
+                    boxPitch.style.color = '#00ff00';
+                } else {
+                    if (percentPitch > targetPitchPercentage) {
+                        boxPitch.innerHTML = `${absPitchDisplay}% <span class="arrow-text" style="color:var(--indicator-red)">▲</span>`;
+                        groundLine.style.background = 'var(--indicator-red)';
+                        boxPitch.style.color = 'var(--indicator-red)';
+                    } else {
+                        boxPitch.innerHTML = `${absPitchDisplay}% <span class="arrow-text" style="color:var(--indicator-blue)">▼</span>`;
+                        groundLine.style.background = 'var(--indicator-blue)';
+                        boxPitch.style.color = 'var(--indicator-blue)';
+                    }
+                }
+                
+                machineTranslateY = (smoothedPitch - targetPitchDegrees) * -1.8;
+            } else {
+                cardPitch.classList.add('disabled');
+                targetTagPitch.style.display = 'none';
+                groundLine.style.opacity = '0';
+                boxPitch.innerHTML = `<span style="color:var(--disabled-gray); font-size:1.3rem;">OFF</span>`;
+            }
+
+            resetArrows();
+
+            if (lateralEnabled) {
+                if (leftOk) {
+                    arrLMid.style.color = 'var(--indicator-green)';
+                } else {
+                    if (percentLeft > targetLeftPercentage) arrLDown.style.color = 'var(--indicator-red)';
+                    else if (percentLeft < targetLeftPercentage) arrLUp.style.color = 'var(--indicator-blue)';
+                }
+
+                if (rightOk) {
+                    arrRMid.style.color = 'var(--indicator-green)';
+                } else {
+                    if (percentRight > targetRightPercentage) arrRDown.style.color = 'var(--indicator-red)';
+                    else if (percentRight < targetRightPercentage) arrRUp.style.color = 'var(--indicator-blue)';
+                }
+            }
+
+            if (lateralEnabled) {
+                if (leftOk) {
+                    if (!hasPlayedBeepLeft) {
+                        playTargetBeep(1400, 0.08); 
+                        hasPlayedBeepLeft = true;
+                    }
+                } else {
+                    hasPlayedBeepLeft = false;
+                }
+
+                if (rightOk) {
+                    if (!hasPlayedBeepRight) {
+                        playTargetBeep(1400, 0.08); 
+                        hasPlayedBeepRight = true;
+                    }
+                } else {
+                    hasPlayedBeepRight = false;
+                }
+            }
+
+            if (leftOk && rightOk && pitchOk) {
+                if (lateralEnabled || rampaEnabled) {
+                    if (!hasPlayedBeepAllLevel) {
+                        playTargetBeep(1000, 0.15);
+                        hasPlayedBeepAllLevel = true;
+                    }
+                }
+            } else {
+                hasPlayedBeepAllLevel = false;
+            }
+
+            let rotateDeg = lateralEnabled ? smoothedRoll : 0;
+            machine.style.transform = `translateY(${machineTranslateY}px) rotate(${rotateDeg}deg)`;
+
+            requestAnimationFrame(renderLoop);
+        }
+
+        cardLeft.addEventListener('click', () => { initAudio(); lateralEnabled = !lateralEnabled; });
+        cardRight.addEventListener('click', () => { initAudio(); lateralEnabled = !lateralEnabled; });
+        cardPitch.addEventListener('click', () => { initAudio(); rampaEnabled = !rampaEnabled; });
+
+        btnSetTargetLeft.addEventListener('click', () => {
+            initAudio();
+            if(!lateralEnabled) return alert("Ative a inclinação lateral primeiro!");
+            let userInput = prompt("ALVO CANTO ESQUERDO (LE):\nInsira a meta em %:", targetLeftPercentage);
+            if (userInput !== null) {
+                let parsed = parseInt(userInput);
+                if (!isNaN(parsed)) {
+                    targetLeftPercentage = parsed;
+                    targetTagLeft.innerText = `Alvo: ${targetLeftPercentage}%`;
+                }
+            }
+        });
+
+        btnSetTargetRight.addEventListener('click', () => {
+            initAudio();
+            if(!lateralEnabled) return alert("Ative a inclinação lateral primeiro!");
+            let userInput = prompt("ALVO CANTO DIREITO (LD):\nInsira a meta em %:", targetRightPercentage);
+            if (userInput !== null) {
+                let parsed = parseInt(userInput);
+                if (!isNaN(parsed)) {
+                    targetRightPercentage = parsed;
+                    targetTagRight.innerText = `Alvo: ${targetRightPercentage}%`;
+                }
+            }
+        });
+
+        btnSetTargetPitch.addEventListener('click', () => {
+            initAudio();
+            if(!rampaEnabled) return alert("Ative a rampa central primeiro!");
+            let userInput = prompt("RAMPA CENTRAL:\n(+) Subida | (-) Descida\nInsira o valor em %:", targetPitchPercentage);
+            if (userInput !== null) {
+                let parsed = parseInt(userInput);
+                if (!isNaN(parsed)) {
+                    targetPitchPercentage = parsed;
+                    targetPitchDegrees = percentageToDegrees(targetPitchPercentage);
+                    targetTagPitch.innerText = targetPitchPercentage === 0 ? "Alvo: 0% Nivelado" : `Alvo: ${targetPitchPercentage}%`;
+                }
+            }
+        });
+
+        btnCalibrate.addEventListener('click', () => {
+            initAudio();
+            if(lateralEnabled) offsetRoll = rawRoll;
+            if(rampaEnabled) offsetPitch = rawPitch;
+            alert("Nível zero atualizado com sucesso!");
+        });
+
+        btnReset.addEventListener('click', () => {
+            initAudio();
+            offsetRoll = 0; offsetPitch = 0;
+            targetPitchPercentage = 0; targetPitchDegrees = 0;
+            targetLeftPercentage = 0; targetRightPercentage = 0;
+            targetTagPitch.innerText = `Alvo: 0% Nivelado`;
+            targetTagLeft.innerText = `Alvo: 0%`;
+            targetTagRight.innerText = `Alvo: 0%`;
+            lateralEnabled = true; rampaEnabled = true;
+            hasPlayedBeepLeft = false; hasPlayedBeepRight = false; hasPlayedBeepAllLevel = false;
+            alert("Sistema resetado.");
+        });
+
+        if (window.DeviceOrientationEvent) {
+            if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+                permitBtn.style.display = 'block';
+                permitBtn.addEventListener('click', () => {
+                    initAudio();
+                    DeviceOrientationEvent.requestPermission()
+                        .then(permissionState => {
+                            if (permissionState === 'granted') {
+                                window.addEventListener('deviceorientation', handleOrientation);
+                                permitBtn.style.display = 'none';
+                                requestAnimationFrame(renderLoop);
+                            }
+                        }).catch(console.error);
+                });
+            } else {
+                window.addEventListener('deviceorientation', handleOrientation);
+                requestAnimationFrame(renderLoop);
+            }
+        } else {
+            alert("Dispositivo sem suporte a giroscópio.");
+            requestAnimationFrame(renderLoop);
+        }
+
+        function handleOrientation(event) {
+            let roll = event.gamma;   
+            let pitch = event.beta;   
+
+            if (roll !== null && pitch !== null) {
+                if (window.innerHeight < window.innerWidth) {
+                    let temp = roll;
+                    roll = pitch;
+                    pitch = -temp;
+                }
+                rawRoll = Number(roll.toFixed(1));
+                rawPitch = Number(pitch.toFixed(1));
+            }
+        }
+    </script>
+</body>
+</html>
